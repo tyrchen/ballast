@@ -1,0 +1,56 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Ballast — 为 Apple Silicon 设置内存预算</title>
+<meta name="description" content="在 Apple Silicon Mac 上监测内存压力，让不同终端里的本地 AI 任务共享内存预算。">
+<link rel="icon" href="../mark.svg"><link rel="stylesheet" href="../style.css">
+<link rel="alternate" hreflang="en" href="https://tyrchen.github.io/ballast/"><link rel="alternate" hreflang="zh-CN" href="https://tyrchen.github.io/ballast/zh-CN/">
+<script defer src="../app.js"></script>
+</head>
+<body>
+<header class="wrap"><a class="brand" href="../zh-CN/"><img src="../mark.svg" width="35" height="35" alt="">Ballast</a>
+<nav><a class="wide" href="#budget">预算演示</a><a href="#install">安装</a><a href="https://github.com/tyrchen/ballast">GitHub ↗</a><a class="lang" href="../" lang="en">English</a></nav></header>
+<main>
+<section class="hero wrap">
+<div><a class="eyebrow" href="https://github.com/tyrchen/ballast/releases/tag/v0.1.1"><b>v0.1.1</b> &nbsp; macOS &nbsp;/&nbsp; Apple Silicon</a>
+<h1>给你的 Mac<br>留点<em>内存。</em></h1>
+<p>Ballast 在本地 AI 任务启动前检查共享预算。两个终端同时申请时，如果预算只够一个模型，就只加载一个。</p>
+<div class="actions"><a class="button" href="#install">安装 Ballast ↓</a><a href="https://github.com/tyrchen/ballast/blob/master/README.zh-CN.md">阅读使用指南 ↗</a></div>
+</div>
+<img class="ship" src="../harbor.svg" alt="一艘满载集装箱的货轮驶过日落时的海湾" width="600" height="470">
+</section>
+<div class="paper">
+<section class="wrap grid" id="budget">
+<div><span class="label">01 / 预算演示</span>
+<h2>两个任务能一起跑吗？</h2>
+<p>任务预算默认为物理内存的八分之五。调整 Mac 的内存容量和两个任务的预计峰值，看看第二个任务能否启动。</p>
+<p class="small">演示假设系统内存压力正常，仅在浏览器中计算，不会加载模型。</p></div>
+<div class="demo">
+<div class="row"><label for="ram">物理内存</label><select id="ram"><option value="16">16 GiB</option><option value="24">24 GiB</option><option value="32">32 GiB</option><option value="48">48 GiB</option><option value="64" selected>64 GiB</option><option value="96">96 GiB</option><option value="128">128 GiB</option><option value="192">192 GiB</option></select></div>
+<div class="row"><label for="first">运行中任务</label><output for="first" id="a">36 GiB</output></div>
+<input type="range" id="first" min="1" max="40" value="36">
+<div class="row"><label for="second">下一个任务</label><output for="second" id="b">36 GiB</output></div>
+<input type="range" id="second" min="1" max="64" value="36">
+<div class="result" role="status"><strong id="verdict"></strong><span id="remaining"></span></div>
+</div></section>
+<section class="wrap grid" id="install">
+<div><span class="label">02 / 快速开始</span>
+<h2>在本机启动。</h2>
+<p>源码构建需要 rustup、Python 3 和 Xcode 命令行工具。登录服务启动后默认只观察。</p>
+<a class="link" href="https://github.com/tyrchen/ballast/releases/tag/v0.1.1">下载 Apple Silicon 安装包和校验文件 ↗</a></div>
+<div class="terminal"><div class="row"><span>Terminal</span><button type="button" id="copy">复制</button></div>
+<pre><code id="cmd">git clone https://github.com/tyrchen/ballast.git
+cd ballast
+make service-install
+~/.local/bin/ballast status</code></pre></div>
+</section>
+<section class="wrap more">
+<span class="label">03 / 常用命令</span>
+<h2>检查预算、启动任务、回看记录。</h2>
+<p>请先把 ~/.local/bin 加入 PATH。只有通过 ballast run 启动的任务才计入预算，实际分配量可能超过申报值。</p>
+<dl><div><dt><code>ballast check --peak 36GiB</code></dt><dd>只检查当前额度，不预留预算。</dd></div><div><dt><code>ballast run --peak 36GiB -- ./model-test</code></dt><dd>预留预算，等直接子进程退出后归还。</dd></div><div><dt><code>ballast history --since 1h</code></dt><dd>查看最近一小时的内存压力和任务记录。</dd></div></dl>
+<a href="https://github.com/tyrchen/ballast/blob/master/README.zh-CN.md" class="link">配置通知和授权终止策略 ↗</a>
+</section></div></main>
+<footer class="wrap"><a class="brand" href="#"><img src="../mark.svg" alt="" width="28" height="28">Ballast</a><a href="https://github.com/tyrchen/ballast/blob/master/LICENSE.md">MIT</a><a href="https://github.com/tyrchen/ballast/issues">问题反馈 ↗</a><a href="https://github.com/tyrchen/ballast/releases/tag/v0.1.1">v0.1.1 ↗</a></footer>
+</body></html>
