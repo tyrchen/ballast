@@ -17,7 +17,7 @@ jobs:
   build-rust:
     strategy:
       matrix:
-        platform: [ubuntu-latest]
+        platform: [macos-latest]
     runs-on: ${{ matrix.platform }}
     steps:
       - uses: actions/checkout@v7
@@ -31,6 +31,8 @@ jobs:
       - name: Install nextest
         uses: taiki-e/install-action@nextest
       - uses: Swatinem/rust-cache@v2
+      - name: Build native pressure listener
+        run: make native
       - name: Check code format
         run: cargo +nightly fmt --all -- --check
       - name: Check the package for errors

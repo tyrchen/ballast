@@ -15,6 +15,7 @@ pub(crate) fn init() -> Result<()> {
     let filter =
         EnvFilter::try_from_default_env().or_else(|_| EnvFilter::try_new(DEFAULT_FILTER))?;
     fmt()
+        .with_writer(std::io::stderr)
         .with_env_filter(filter)
         .try_init()
         .map_err(Error::from_boxed)

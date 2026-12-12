@@ -1,14 +1,11 @@
 [package]
-name = "ballast-server"
-description = """
-
-"""
+name = "ballast"
+description = "Memory pressure protection for macOS"
 version.workspace = true
 authors.workspace = true
 edition.workspace = true
 license.workspace = true
 documentation.workspace = true
-repository.workspace = true
 rust-version.workspace = true
 
 [dependencies]
@@ -17,6 +14,18 @@ anyhow.workspace = true
 tokio.workspace = true
 tracing.workspace = true
 tracing-subscriber.workspace = true
+
+clap.workspace = true
+libproc.workspace = true
+nix.workspace = true
+serde.workspace = true
+serde_json.workspace = true
+serde-saphyr.workspace = true
+sysctl.workspace = true
+uuid.workspace = true
+
+[dev-dependencies]
+tempfile.workspace = true
 
 [lints]
 workspace = true

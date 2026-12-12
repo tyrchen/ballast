@@ -58,3 +58,22 @@ update-submodule:
 	@git submodule update --init --recursive --remote
 
 .PHONY: build check fmt lint test audit ci doc-backend check-agent-sync release update-submodule
+
+PREFIX ?= $(HOME)/.local
+BALLAST_TARGET = $(shell cargo metadata --no-deps --format-version 1 | python3 -c 'import json,sys; print(json.load(sys.stdin)["target_directory"])')
+.PHONY: native install service-install
+native:
+	@mkdir -p "$(BALLAST_TARGET)/release"
+	swiftc -O apps/server/src/pressure.swift -o "$(BALLAST_TARGET)/release/ballast-pressure"
+
+install: native
+	cargo build --locked --release -p ballast
+	@mkdir -p "$(PREFIX)/bin"
+	@for bin in ballast ballast-pressure; do \
+		install -m 755 "$(BALLAST_TARGET)/release/$$bin" "$(PREFIX)/bin/.$$bin.new" && \
+		mv -f "$(PREFIX)/bin/.$$bin.new" "$(PREFIX)/bin/$$bin" || exit 1; \
+	done
+	@ln -sfn ballast "$(PREFIX)/bin/ballastd"
+
+service-install: install
+	"$(PREFIX)/bin/ballast" service install
