@@ -1,35 +1,69 @@
 # Ballast
 
-Ballast 在 macOS 上监测内存压力，给主动接入的本地计算任务分配启动预算。默认只观察。它不会修改内核参数，也不会按名称终止其他应用。
+**English** · [简体中文](README.zh-CN.md) · [Website](https://tyrchen.github.io/ballast/) · [Releases](https://github.com/tyrchen/ballast/releases)
 
-## 安装和检查
+Ballast monitors memory pressure on Apple Silicon Macs. It lets local inference jobs and model tests share a memory budget across terminals. When a second job would exceed that budget, Ballast refuses to start it before it loads another copy of the weights.
 
-需要 Apple Silicon Mac、Xcode 命令行工具、Rust 和 Python 3。安装目录默认为 `~/.local/bin`。仅安装程序用 `make install`，同时启用当前用户的登录服务用以下命令。
+On a 64 GiB Mac, the default budget is 40 GiB. Start one 36 GiB job and a second 36 GiB request will exit with code 75. **Only jobs launched through Ballast reserve space.** The budget uses your estimate and cannot cap actual memory allocations.
+
+## Install
+
+The [Apple Silicon archive](https://github.com/tyrchen/ballast/releases/tag/v0.1.1) targets macOS 13 and later, tested on macOS 27. It contains the CLI, the `ballastd` shortcut and a native pressure listener. The binaries are ad hoc signed and not notarized. If Gatekeeper blocks them, build from source.
 
 ```sh
-make service-install
+V=0.1.1
+ARCHIVE="ballast-v$V-aarch64-apple-darwin"
+BASE="https://github.com/tyrchen/ballast/releases/download/v$V"
+curl -fLO "$BASE/$ARCHIVE.tar.gz" &&
+curl -fLO "$BASE/$ARCHIVE.tar.gz.sha256" &&
+shasum -a 256 -c "$ARCHIVE.tar.gz.sha256" &&
+tar -xzf "$ARCHIVE.tar.gz" &&
+mkdir -p "$HOME/.local/bin" &&
+cp -R "$ARCHIVE/bin/" "$HOME/.local/bin/"
+export PATH="$HOME/.local/bin:$PATH"
+ballast service install
 ballast status
-ballast top --limit 5
-ballast history --since 1h
-ballast --json status
 ```
 
-`ballastd` 也可以直接在前台运行。同一状态目录只允许一个实例。原生 Dispatch 监听器不可用时，服务会显示 polling 并继续定期读取内核压力。通知是否显示取决于 macOS 的通知权限。
+Keep `~/.local/bin` on your PATH. The login agent runs as your user and stores private state in `~/.ballast`. Automatic termination is off by default. macOS notification permissions determine whether alerts appear.
 
-## 运行任务
+### Build from source
+
+Install the Xcode command line tools, rustup and Python 3. The repository pins Rust in `rust-toolchain.toml`.
+
+```sh
+git clone https://github.com/tyrchen/ballast.git
+cd ballast
+make service-install
+```
+
+Use `make install` for binaries only. For a foreground session run `ballastd` with the login agent stopped. If the native listener is unavailable, the daemon polls the kernel.
+
+## Try a reservation
 
 ```sh
 ballast check --peak 36GiB
-ballast run --peak 36GiB -- ./model-test --test-threads=1
+ballast run --peak 36GiB -- /bin/sleep 30
 ```
 
-`check` 只检查当下条件。`run` 在启动前预留申报的峰值，等待直接子进程退出后归还额度，正常情况下透传退出码。服务离线或预算不足时返回 75。只支持正整数 MiB 或 GiB。预算默认占物理内存的 5/8，64 GiB 机器上为 40 GiB。请把模型副本、缓存和临时缓冲都计入峰值。该机制无法限制进程的实际分配，尤其要避免同一进程并行加载多个模型。
+While the second command runs, repeat the check in a different terminal. On a 64 GiB Mac, it should report 4 GiB available. This demo reserves budget without allocating 36 GiB of RAM.
 
-使用 gpu-slot 时，先取得 GPU 租约，再执行 `ballast run`。监督对象只包含直接子进程。若包装器提前退出或把工作交给后台进程，Ballast 无法保证后代已经释放内存。
+| Command | Purpose |
+| --- | --- |
+| `ballast status` | Show pressure, remaining budget, task IDs and PIDs |
+| `ballast top --limit 5` | Rank processes by physical footprint |
+| `ballast history --since 1h` | Inspect recent events, even offline |
+| `ballast --json status` | Query the daemon from scripts |
+| `ballast check --peak 512MiB` | Check current eligibility without reserving |
+| `ballast run --peak 36GiB -- ./model-test --test-threads=1` | Reserve budget until the direct child exits |
 
-## 选择是否允许停止任务
+Use positive integer MiB or GiB. Include all concurrent copies, caches and temporary buffers in your estimate. Keep tests that load a full checkpoint serial. If you use `gpu-slot`, acquire its lease before calling Ballast. A wrapper that exits while descendants are still running can release the reservation early.
 
-可选配置文件为 `~/.ballast/config.yaml`。默认开启通知，允许自动退出的程序列表为空。下面的示例适用于 64 GiB 机器。
+The child normally determines the exit code. A refused request or offline daemon returns 75. After pressure rises, admission resumes after 30 seconds of normal pressure.
+
+## Opt into stopping a job
+
+The optional file `~/.ballast/config.yaml` accepts a smaller budget, notification preferences and trusted executable paths. This example is for a 64 GiB Mac.
 
 ```yaml
 budgetMiB: 40960
@@ -37,23 +71,25 @@ notifications: true
 allowedExecutables: []
 ```
 
-运行 `ballast config` 检查配置，运行 `ballast service restart` 应用修改。预算只能调低。只给可重试的原生计算任务授权，把可信的可执行文件真实绝对路径加入列表，并在本次调用中指定 `--on-pressure terminate`。支持 qwen4、llama-cli、llama-bench、llama-server、golden_greedy 及其带 16 位十六进制哈希的测试程序。脚本和通用解释器不支持自动退出。
+Run `ballast config` to validate and `ballast service restart` to apply. To allow interruption, add the exact resolved path of a trusted native executable to the list and opt in for that invocation.
 
 ```sh
 ballast run --peak 36GiB --on-pressure terminate -- /absolute/path/to/qwen4
 ```
 
-危急压力下每次事件最多选择一个授权目标，要求实测占用至少达到物理内存的 10%。先发送 SIGTERM。只有在另行指定 `--allow-kill` 且五秒后仍满足条件时，才可升级为 SIGKILL。强制退出可能丢失未保存的数据。压力恢复正常满 30 秒后才允许新任务启动。
+Supported names are `qwen4`, `llama-cli`, `llama-bench`, `llama-server` and `golden_greedy` (including its Rust test suffix of 16 hex digits). Scripts, general interpreters and hard-linked files are ineligible.
 
-## 故障恢复
+At critical pressure, Ballast selects at most one authorized direct child per episode. Its measured footprint must reach 10% of physical memory. Ballast sends SIGTERM first. Passing `--allow-kill` separately permits SIGKILL after five seconds if pressure and identity checks still pass. Use only for retryable work. Forced termination can lose unsaved data.
 
-- `ballast status` 显示预算、观测状态、任务 ID 和 PID。失联任务会阻止新申请。先确认原计算已结束，再用 `ballast resolve <ID> --confirm` 清理未确认的许可。服务拒绝清理仍在心跳或已知 PID 仍存活的任务。
-- `ballast service status` 检查登录项，`ballast service stop` 暂停，`ballast service start` 恢复。服务停止时监督者继续等待原有子进程，自动干预暂停。
-- `ballast service uninstall` 移除登录项，保留程序和本地数据。历史最多保留七天、8192 条、32 MiB。状态目录包含私有许可，切勿公开。
-- 本地开发可用 `BALLAST_HOME` 指向独立的 0700 目录。登录服务只使用默认目录。
+## Service and recovery
 
-## 开发
+- `ballast service status`, `stop`, `start` and `restart` manage the login agent. During an outage, supervisors keep waiting for their children and suspend automatic intervention.
+- An unconfirmed reservation blocks new jobs. Check the original computation has ended before running `ballast resolve <ID> --confirm`. Live heartbeats or a known live PID prevent removal.
+- `ballast service uninstall` removes the login agent and keeps local data and binaries. History is bounded by seven days, 8,192 events and 32 MiB. Keep the state directory private.
+- For isolated development, set `BALLAST_HOME` to a private directory with mode 0700. The login agent always uses the default directory.
 
-`make build` 构建 Rust，`make native` 构建 Swift 监听器，`make lint`、`make test` 和 `make audit` 运行本地检查。设计与实施见 clade:RFC-108、clade:DES-440、clade:PLAN-105。
+## Development
 
-[MIT 许可证](LICENSE.md)
+`make build` builds Rust. `make native` builds the Swift listener. Use `make lint`, `make test` and `make audit` for local checks. `make dist` packages the arm64 binaries and checksum.
+
+[MIT license](LICENSE.md)

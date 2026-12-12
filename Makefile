@@ -47,13 +47,6 @@ check-agent-sync:
 		exit 1; \
 	}
 
-release:
-	@cargo release tag --execute
-	@git cliff -o CHANGELOG.md
-	@git commit -a -n -m "Update CHANGELOG.md" || true
-	@git push origin master
-	@cargo release push --execute
-
 update-submodule:
 	@git submodule update --init --recursive --remote
 
@@ -64,7 +57,7 @@ BALLAST_TARGET = $(shell cargo metadata --no-deps --format-version 1 | python3 -
 .PHONY: native install service-install
 native:
 	@mkdir -p "$(BALLAST_TARGET)/release"
-	swiftc -O apps/server/src/pressure.swift -o "$(BALLAST_TARGET)/release/ballast-pressure"
+	swiftc -O -target arm64-apple-macosx13.0 apps/server/src/pressure.swift -o "$(BALLAST_TARGET)/release/ballast-pressure"
 
 install: native
 	cargo build --locked --release -p ballast
@@ -77,3 +70,28 @@ install: native
 
 service-install: install
 	"$(PREFIX)/bin/ballast" service install
+
+VERSION = $(shell sed -n 's/^version = "\(.*\)"/\1/p' Cargo.toml)
+ARTIFACT = ballast-v$(VERSION)-aarch64-apple-darwin
+DIST = $(BALLAST_TARGET)/ballast-dist
+.PHONY: dist pages
+
+dist:
+	@test "$$(uname -sm)" = "Darwin arm64"
+	@mkdir -p "$(DIST)"
+	$(MAKE) install PREFIX="$(DIST)/$(ARTIFACT)"
+	@cp LICENSE.md README.md README.zh-CN.md "$(DIST)/$(ARTIFACT)/"
+	@cd "$(DIST)" && COPYFILE_DISABLE=1 tar -czf "$(ARTIFACT).tar.gz" "$(ARTIFACT)" && \
+		shasum -a 256 "$(ARTIFACT).tar.gz" > "$(ARTIFACT).tar.gz.sha256"
+	@echo "$(DIST)/$(ARTIFACT).tar.gz"
+
+release: dist
+	@test -z "$$(git status --porcelain)" && test "$$(git rev-parse HEAD)" = "$$(git rev-parse origin/master)"
+	git tag -a "v$(VERSION)" -m "Ballast v$(VERSION)"
+	git push origin "refs/tags/v$(VERSION)"
+	gh release create "v$(VERSION)" --verify-tag --title "Ballast v$(VERSION)" --notes-file CHANGELOG.md \
+		"$(DIST)/$(ARTIFACT).tar.gz" "$(DIST)/$(ARTIFACT).tar.gz.sha256"
+
+pages:
+	@test -z "$$(git status --porcelain -- site)"
+	git subtree push --prefix=site origin gh-pages
