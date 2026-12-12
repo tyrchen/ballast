@@ -1,0 +1,56 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Ballast — Memory budgets for Apple Silicon</title>
+<meta name="description" content="Monitor memory pressure and share a memory budget across local AI jobs on Apple Silicon Macs.">
+<link rel="icon" href="./mark.svg"><link rel="stylesheet" href="./style.css">
+<link rel="alternate" hreflang="en" href="https://tyrchen.github.io/ballast/"><link rel="alternate" hreflang="zh-CN" href="https://tyrchen.github.io/ballast/zh-CN/">
+<script defer src="./app.js"></script>
+</head>
+<body>
+<header class="wrap"><a class="brand" href="./"><img src="./mark.svg" width="35" height="35" alt="">Ballast</a>
+<nav><a class="wide" href="#budget">Budget demo</a><a href="#install">Install</a><a href="https://github.com/tyrchen/ballast">GitHub ↗</a><a class="lang" href="./zh-CN/" lang="zh-CN">简体中文</a></nav></header>
+<main>
+<section class="hero wrap">
+<div><a class="eyebrow" href="https://github.com/tyrchen/ballast/releases/tag/v0.1.1"><b>v0.1.1</b> &nbsp; macOS &nbsp;/&nbsp; Apple Silicon</a>
+<h1>Leave room<br>for your <em>Mac.</em></h1>
+<p>Ballast checks a shared memory budget before each local AI job starts. If a second model won’t fit, it stays unloaded.</p>
+<div class="actions"><a class="button" href="#install">Install Ballast ↓</a><a href="https://github.com/tyrchen/ballast/blob/master/README.md">Read the guide ↗</a></div>
+</div>
+<img class="ship" src="./harbor.svg" alt="A container ship crossing a bay at sunset" width="600" height="470">
+</section>
+<div class="paper">
+<section class="wrap grid" id="budget">
+<div><span class="label">01 / Budget demo</span>
+<h2>Will both jobs fit?</h2>
+<p>By default, jobs can reserve up to 62.5% of physical memory in total. Try changing the Mac’s memory or either job’s peak estimate.</p>
+<p class="small">This simulation assumes normal memory pressure. It runs in your browser and allocates no model memory.</p></div>
+<div class="demo">
+<div class="row"><label for="ram">Physical memory</label><select id="ram"><option value="16">16 GiB</option><option value="24">24 GiB</option><option value="32">32 GiB</option><option value="48">48 GiB</option><option value="64" selected>64 GiB</option><option value="96">96 GiB</option><option value="128">128 GiB</option><option value="192">192 GiB</option></select></div>
+<div class="row"><label for="first">Running job</label><output for="first" id="a">36 GiB</output></div>
+<input type="range" id="first" min="1" max="40" value="36">
+<div class="row"><label for="second">Next job</label><output for="second" id="b">36 GiB</output></div>
+<input type="range" id="second" min="1" max="64" value="36">
+<div class="result" role="status"><strong id="verdict"></strong><span id="remaining"></span></div>
+</div></section>
+<section class="wrap grid" id="install">
+<div><span class="label">02 / Quick start</span>
+<h2>Run it locally.</h2>
+<p>Build from source with rustup, Python 3 and Xcode Command Line Tools. The login agent starts in observation mode.</p>
+<a class="link" href="https://github.com/tyrchen/ballast/releases/tag/v0.1.1">Apple Silicon download & checksum ↗</a></div>
+<div class="terminal"><div class="row"><span>Terminal</span><button type="button" id="copy">Copy</button></div>
+<pre><code id="cmd">git clone https://github.com/tyrchen/ballast.git
+cd ballast
+make service-install
+~/.local/bin/ballast status</code></pre></div>
+</section>
+<section class="wrap more">
+<span class="label">03 / In the terminal</span>
+<h2>Check, reserve, inspect.</h2>
+<p>Put ~/.local/bin on your PATH. Only jobs launched with ballast run count toward the budget. Actual allocations can exceed estimates.</p>
+<dl><div><dt><code>ballast check --peak 36GiB</code></dt><dd>Check availability without reserving memory.</dd></div><div><dt><code>ballast run --peak 36GiB -- ./model-test</code></dt><dd>Hold a reservation until the direct child exits.</dd></div><div><dt><code>ballast history --since 1h</code></dt><dd>Review pressure events and job outcomes.</dd></div></dl>
+<a href="https://github.com/tyrchen/ballast/blob/master/README.md" class="link">Configure notifications and opt-in termination ↗</a>
+</section></div></main>
+<footer class="wrap"><a class="brand" href="#"><img src="./mark.svg" alt="" width="28" height="28">Ballast</a><a href="https://github.com/tyrchen/ballast/blob/master/LICENSE.md">MIT</a><a href="https://github.com/tyrchen/ballast/issues">Issues ↗</a><a href="https://github.com/tyrchen/ballast/releases/tag/v0.1.1">v0.1.1 ↗</a></footer>
+</body></html>
