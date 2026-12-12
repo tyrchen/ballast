@@ -41,5 +41,7 @@ jobs:
         run: cargo nextest run --workspace --all-features
       - name: Execute doc tests
         run: cargo test --workspace --all-features --doc
+      - name: Install cargo-deny
+        uses: taiki-e/install-action@cargo-deny
       - name: Check dependencies (advisories, licenses, bans, sources)
-        uses: EmbarkStudios/cargo-deny-action@v2
+        run: cargo deny check
